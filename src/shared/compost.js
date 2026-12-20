@@ -41,19 +41,13 @@ export const cpTime = (hass, value) => {
   }
   const s = String(value).trim();
   const day = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (day) return new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])).getTime();
+  if (day) return rcWall(Number(day[1]), Number(day[2]) - 1, Number(day[3]), 0, 0, rcZone(hass));
   const t = new Date(s.includes("T") || !s.includes(" ") ? s : s.replace(" ", "T")).getTime();
   return Number.isFinite(t) ? t : null;
 };
 
-// Whole days from midnight of `a` to midnight of `b` (calendar days, whatever the hour).
-export const cpDays = (a, b) => {
-  const d = (t) => {
-    const x = new Date(t);
-    return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  };
-  return Math.round((d(b) - d(a)) / CP_DAY);
-};
+// Whole days from midnight of `a` to midnight of `b` (calendar days, whatever the hour), in `tz`.
+export const cpDays = (a, b, tz = undefined) => Math.round((rcDayStart(b, tz) - rcDayStart(a, tz)) / CP_DAY);
 
 // The heap's phase from its core temperature now, its daily means so far (°C), the air outside and its age:
 // hot from 45 °C; before any hot day, warming up; after it, cooling, then curing once the core is near the air

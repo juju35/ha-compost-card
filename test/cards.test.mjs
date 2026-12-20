@@ -116,6 +116,15 @@ test("turned today: sets the input_datetime to today, presses a button, runs a s
   hass.states["input_datetime.both"] = st("input_datetime.both", "x", { has_date: true, has_time: true });
   card._turned("input_datetime.both");
   assert.deepEqual(json(hass.calls.at(-1)), ["input_datetime", "set_datetime", { entity_id: "input_datetime.both", datetime: "2026-12-20 15:30:00" }]);
+  // On Home Assistant's clock: its time zone, not the browser's (the date is already the 21st in Auckland).
+  const far = makeHass({ now: NOW });
+  far.config = { time_zone: "Pacific/Auckland" };
+  far.states["input_datetime.both"] = st("input_datetime.both", "x", { has_date: true, has_time: true });
+  const nz = await make("compost-card", GARDEN, far);
+  nz._turned("input_datetime.both");
+  const sent = json(far.calls.at(-1))[2].datetime;
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "Pacific/Auckland", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(NOW)).map((x) => [x.type, x.value]));
+  assert.equal(sent, `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:00`);
   card._turned("input_button.compost_turned");
   assert.deepEqual(json(hass.calls.at(-1)), ["input_button", "press", { entity_id: "input_button.compost_turned" }]);
   card._turned("script.compost_turned");

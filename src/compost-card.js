@@ -192,16 +192,15 @@ class CompostCard extends RcCard {
     this._busy = true;
     const now = Date.now();
     const started = cpTime(h, this._roles().started);
-    const start = new Date(now);
-    start.setHours(0, 0, 0, 0);
-    start.setDate(start.getDate() - Math.min(400, Math.max(31, started ? cpDays(started, now) + 1 : 31)));
+    const tz = rcZone(h);
+    const start = new Date(rcDayStart(now, tz, -Math.min(400, Math.max(31, started ? cpDays(started, now, tz) + 1 : 31))));
     try {
       const r = await h
         .callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), end_time: new Date(now).toISOString(), statistic_ids: [id], period: "day", types: ["mean"] })
         .catch(() => null);
       const st = h.states[id];
       const rows = (r?.[id] || []).map((x) => ({ start: typeof x.start === "number" ? x.start : new Date(x.start).getTime(), mean: cpCelsius(Number(x.mean), st) })).filter((x) => Number.isFinite(x.mean));
-      this._ws = { id, rows, day: new Date(now).toDateString() };
+      this._ws = { id, rows, day: rcDayStart(now, tz) };
     } finally {
       this._busy = false;
     }
@@ -221,14 +220,15 @@ class CompostCard extends RcCard {
   _ready(m) {
     if (m.readyAt == null) return "";
     if (m.readyAt <= m.now) return this._t("ready_now");
-    const d = new Date(m.readyAt);
+    const tz = rcZone(this._hass);
+    const d = rcParts(m.readyAt, tz);
     let month;
     try {
-      month = cpIntl(Intl.DateTimeFormat, this._lang(), { month: "long" }).format(d);
+      month = cpIntl(Intl.DateTimeFormat, this._lang(), { month: "long", timeZone: tz }).format(new Date(m.readyAt));
     } catch {
-      month = String(d.getMonth() + 1);
+      month = String(d.mo + 1);
     }
-    const part = d.getDate() <= 10 ? "early" : d.getDate() <= 20 ? "mid" : "late";
+    const part = d.d <= 10 ? "early" : d.d <= 20 ? "mid" : "late";
     return this._t(`ready_${part}`, { m: month });
   }
 
@@ -241,7 +241,7 @@ class CompostCard extends RcCard {
     const ws = this._ws;
     const id = roles.temperature;
     // Fetched at first, every CP_REFRESH, and on a new day or a new sensor.
-    if (id && h.callWS && !this._busy && (!ws || ws.id !== id || ws.day !== new Date(now).toDateString())) this._fetch();
+    if (id && h.callWS && !this._busy && (!ws || ws.id !== id || ws.day !== rcDayStart(now, rcZone(h)))) this._fetch();
     const tSt = id ? h.states[id] : undefined;
     const coreRaw = cpNum(tSt);
     const core = cpCelsius(coreRaw, tSt);
@@ -250,13 +250,14 @@ class CompostCard extends RcCard {
     const oSt = roles.outside ? h.states[roles.outside] : undefined;
     const outside = cpCelsius(cpNum(oSt), oSt);
     const started = cpTime(h, roles.started);
-    const age = started != null ? Math.max(0, cpDays(started, now)) : null;
+    const tz = rcZone(h);
+    const age = started != null ? Math.max(0, cpDays(started, now, tz)) : null;
     const duration = Math.max(10, Number(c.duration) || 120);
     const rows = ws && ws.id === id ? ws.rows : [];
     const phase = cpPhase({ core, rows, outside, age, duration });
     const turned = cpTime(h, roles.last_turned);
     const every = Math.max(1, Number(phase === "hot" ? c.turn_every_hot : c.turn_every) || 7);
-    const sinceTurn = turned != null ? Math.max(0, cpDays(turned, now)) : null;
+    const sinceTurn = turned != null ? Math.max(0, cpDays(turned, now, tz)) : null;
     const nextIn = sinceTurn != null ? every - sinceTurn : null;
     const lo = Number(c.moisture_min ?? 40);
     const hi = Number(c.moisture_max ?? 60);
@@ -410,11 +411,12 @@ class CompostCard extends RcCard {
     const h = this._hass;
     const [domain] = id.split(".");
     if (domain === "input_datetime") {
-      const d = new Date(Date.now());
+      // Now on Home Assistant's clock (its time zone), as the helper reads its date and time.
+      const d = rcParts(Date.now(), rcZone(h));
       const p = (n) => String(n).padStart(2, "0");
-      const date = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+      const date = `${d.y}-${p(d.mo + 1)}-${p(d.d)}`;
       const a = h.states[id]?.attributes || {};
-      const data = a.has_time === false ? { date } : a.has_date === false ? { time: `${p(d.getHours())}:${p(d.getMinutes())}:00` } : { datetime: `${date} ${p(d.getHours())}:${p(d.getMinutes())}:00` };
+      const data = a.has_time === false ? { date } : a.has_date === false ? { time: `${p(d.h)}:${p(d.mi)}:00` } : { datetime: `${date} ${p(d.h)}:${p(d.mi)}:00` };
       return rcCall(h, "input_datetime", "set_datetime", { entity_id: id, ...data });
     }
     if (domain === "input_button" || domain === "button") return rcCall(h, domain, "press", { entity_id: id });
