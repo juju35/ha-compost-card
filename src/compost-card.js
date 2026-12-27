@@ -467,8 +467,8 @@ class CompostCard extends RcCard {
   }
 
   _bindAfter(root) {
-    for (const b of root.querySelectorAll("[data-id]") || []) b.addEventListener("click", () => rcMoreInfo(this, b.dataset.id));
-    for (const b of root.querySelectorAll("[data-turn]") || []) b.addEventListener("click", () => this._turned(b.dataset.turn));
+    for (const b of root.querySelectorAll("[data-id]") || []) rcOn(b, "click", () => rcMoreInfo(this, b.dataset.id));
+    for (const b of root.querySelectorAll("[data-turn]") || []) rcOn(b, "click", () => this._turned(b.dataset.turn));
   }
 
   static styles = `
@@ -660,7 +660,7 @@ class CompostMiniCard extends rcMini(
     if (!drawn) return;
     const root = this.shadowRoot;
     if (banner && c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
-    for (const el of root.querySelectorAll(".r[data-id]")) if (el.dataset.id) el.addEventListener("click", () => rcMoreInfo(this, el.dataset.id));
+    for (const el of root.querySelectorAll(".r[data-id]")) if (el.dataset.id) rcOn(el, "click", () => rcMoreInfo(this, el.dataset.id));
     this._fitPill();
   }
 }
