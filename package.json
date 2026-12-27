@@ -1,6 +1,6 @@
 {
   "name": "ha-compost-card",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Illustrated Lovelace card for Home Assistant compost bins: temperature, moisture, turning reminders and maturation progress.",
   "repository": {
     "type": "git",
